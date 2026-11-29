@@ -1,5 +1,5 @@
 {
- "spider": "./jar/wuao.txt;md5;f33fe0621341289e1491f2ae55b4423b",
+ "spider": "./jar/wuao.txt;md5;ae34b27a6f05ce1dbc413f1615ab1960",
  "logo": "./ext/app_icon.png",
  "danmaku": "http://127.0.0.1:2525/danmu?name={name}&epid={episode}",
  "wallpaper": "http://127.0.0.1:9978/proxy?do=AowuWapper&mode=2",

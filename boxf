@@ -1,5 +1,5 @@
 {
- "spider": "./jar/feimao.txt;md5;26460a180c6115340bb009cbbe69ac3d",
+ "spider": "./jar/feimao.txt;md5;72d90dcc1ffc92ede04b1d8801212b46",
  "logo": "./ext/app_icon.png",
  "lives": [
   {"name": "🍬移动🍬","type": 0,"url": "./ext/移动","playerType": 2,"ua": "okhttp/3.15","epg": "https://epg.cdn.loc.cc/?ch={name}&date={date}"},
