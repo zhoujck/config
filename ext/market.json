@@ -34,7 +34,23 @@
       }
     ]
   },
-
+  {
+    "name": "FM影视",
+    "list": [
+      {
+        "name": "電視-java",
+        "url": "https://gh-proxy.org/https://github.com/FongMi/Release/releases/download/5.9.0/leanback-armeabi_v7a.apk",
+        "icon": "https://raw.githubusercontent.com/zhoujck/local_config/main/ext/app_icon.png",
+        "version": "电视5+最新版"
+      },   
+      {
+        "name": "手機-java",
+        "url": "https://gh-proxy.org/https://github.com/FongMi/Release/releases/download/5.9.0/mobile-arm64_v8a.apk",
+        "icon": "https://raw.githubusercontent.com/zhoujck/local_config/main/ext/app_icon.png",
+        "version": "手机最新版"
+      }
+    ]
+  },
         {
     "name": "Aerial",
     "list": [
