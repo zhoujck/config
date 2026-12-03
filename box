@@ -10,7 +10,7 @@
   {"name": "🍬优选🍬","type": 0,"url": "./ext/live.txt","playerType": 2,"ua": "okhttp/3.15","epg": "https://epg.cdn.loc.cc/?ch={name}&date={date}"}
  ],
  "sites": [
-  {"key": "豆瓣","name": "🍬糖果影视🍬","type": 3,"api": "./js/豆瓣.js","searchable": 0,"changeable": 1},
+  {"key": "豆瓣","name": "🍬糖果影视🍬","type": 3,"api": "./js/douban.js","searchable": 0,"changeable": 1},
   {"key": "配置中心","name": "👨‍🍳‍配置中心","type": 3,"api": "csp_AAConfigAmns","searchable": 0,"changeable": 0,"indexs": 0,"style": {"type": "rect","ratio": 1.43}},
   {"key": "哔站记录片","name": "🍬哔站记录片","type": 3,"api": "./js/哔哩纪录片.js","searchable": 1,"ext": ""},
   {"key": "哔站教育","name": "🍬哔站教育","type": 3,"api": "./js/哔站教育.js","searchable": 0,"changeable": 0,"ext": "","style": {"type": "rect","ratio": 1.43}},
