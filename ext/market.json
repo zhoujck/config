@@ -42,7 +42,14 @@
         "url": "https://gh-proxy.org/https://github.com/FongMi/Release/releases/download/5.9.0/leanback-armeabi_v7a.apk",
         "icon": "https://raw.githubusercontent.com/zhoujck/config/main/ext/app_icon.png",
         "version": "电视5+最新版"
-      },   
+      },  
+              {
+        "name": "電視-java-diy",
+        "url": "https://gh-proxy.org/https://github.com/zhoujck/DIY_TvBox/releases/download/fongmi/leanback-armeabi_v7a.apk",
+        "icon": "https://raw.githubusercontent.com/zhoujck/config/main/ext/app_icon.png",
+        "version": "diy版"
+      },  
+
       {
         "name": "手機-java",
         "url": "https://gh-proxy.org/https://github.com/FongMi/Release/releases/download/5.9.0/mobile-arm64_v8a.apk",
