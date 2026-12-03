@@ -1,20 +1,50 @@
-// 豆瓣导览：分类、筛选、列表（海报、更新集数、评分）。
+// 豆瓣导览（FongMi + OK影视/TVBox 共用版）：分类、筛选、列表（海报、更新集数、评分）。
 // 不拉详情、不提供播放和搜索，播放走其他源。
+//
+// 兼容三种加载器：
+//   1. FongMi 影视TV（QuickJS 模组）：import "catvod" 拦截到内置 catvod 库；
+//      要求 default 导出为函数且 prototype 继承 Spider → 用工厂函数 + 原型链嫁接。
+//   2. OK影视 新版（JsSpider）：把 "__JS_SPIDER__ =" 文本替换为 "export default"，
+//      但本文件在标记与等号间加了注释使替换不命中，走包装器 spider.default() 工厂调用。
+//   3. OK影视 旧版（SpiderJS）：把 "__JS_SPIDER__" 替换为 "globalThis.<key>"，
+//      通过 export default (赋值表达式) 一并完成注册。
+// 老接口（home/homeVod/category/detail/search）返回 JSON 字符串；
+// 新接口（homeContent/...）返回对象。网络：优先 this.net.req（FongMi），否则全局 req（OK影视）。
+//
+// 可选：在本文件同目录放一个名为 catvod 的垫片文件（内容一行）：
+//   export class Spider {}
+// 新版 OK影视 缺失该文件时按空模块处理也能运行；老版本放上更保险。FongMi 不会读取它。
 
-let headers = {
+import * as catvod from "catvod";
+
+const Base = catvod && catvod.Spider ? catvod.Spider : class {};
+
+const HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     "Referer": "https://movie.douban.com/"
 };
 
-let mobileHeaders = {
+const MOBILE_HEADERS = {
     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1",
     "Referer": "https://m.douban.com/",
     "Accept": "application/json"
 };
 
-let SORT_MAP = { U: "recommend", R: "time", S: "rank" };
+const SORT_MAP = { U: "recommend", R: "time", S: "rank" };
 
-async function init(cfg) {}
+const YEAR_VALUES = [
+    { n: "全部", v: "" }, { n: "2026", v: "2026" }, { n: "2025", v: "2025" }, { n: "2024", v: "2024" },
+    { n: "2023", v: "2023" }, { n: "2022", v: "2022" }, { n: "2021", v: "2021" }, { n: "2020", v: "2020" },
+    { n: "2019", v: "2019" }, { n: "2020年代", v: "2020年代" }, { n: "2010年代", v: "2010年代" },
+    { n: "2000年代", v: "2000年代" }, { n: "90年代", v: "90年代" }, { n: "80年代", v: "80年代" },
+    { n: "70年代", v: "70年代" }, { n: "60年代", v: "60年代" }, { n: "更早", v: "更早" }
+];
+
+const SORT_HOT = [{ n: "近期热度", v: "U" }, { n: "首映时间", v: "R" }, { n: "高分优先", v: "S" }];
+const SORT_TV = [{ n: "近期热度", v: "U" }, { n: "首播时间", v: "R" }, { n: "高分优先", v: "S" }];
+const SORT_DOC = [{ n: "高分优先", v: "S" }, { n: "近期热度", v: "U" }, { n: "首播时间", v: "R" }];
+
+// ---------- 纯工具函数 ----------
 
 function buildQuery(params) {
     let query = [];
@@ -25,47 +55,6 @@ function buildQuery(params) {
         }
     }
     return query.length ? "?" + query.join("&") : "";
-}
-
-function readJson(url, reqHeaders) {
-    let resp = req(url, { headers: reqHeaders });
-    let content = resp && resp.content ? String(resp.content).trim() : "";
-    if (!content || (content.charAt(0) !== "{" && content.charAt(0) !== "[")) {
-        throw new Error("not json");
-    }
-    return JSON.parse(content);
-}
-
-function webGet(path, params) {
-    return readJson("https://movie.douban.com" + path + buildQuery(params), headers);
-}
-
-function rexGet(path, params) {
-    return readJson("https://m.douban.com/rexxar/api/v2" + path + buildQuery(params), mobileHeaders);
-}
-
-function getByTag(tag, type, sort, start, count) {
-    let res = webGet("/j/search_subjects", {
-        type: type || "movie",
-        tag: tag || "热门",
-        sort: sort || "recommend",
-        page_limit: count || 20,
-        page_start: start || 0
-    });
-    return res.subjects || [];
-}
-
-function rexRecommend(kind, selected, tags, sort, start, count, scoreRange) {
-    return rexGet("/" + kind + "/recommend", {
-        refresh: 0,
-        start: start,
-        count: count,
-        selected_categories: JSON.stringify(selected || {}),
-        uncollect: false,
-        score_range: scoreRange || "0,10",
-        tags: tags || "",
-        sort: sort || "U"
-    });
 }
 
 function fixPic(url) {
@@ -145,42 +134,122 @@ function pack(list, page, count, total) {
         pagecount = page + 1;
         sum = page * count + 1;
     }
-    return JSON.stringify({ list: list, page: page, pagecount: pagecount, total: sum });
+    return { list: list, page: page, pagecount: pagecount, total: sum };
 }
 
 function emptyPage(pg) {
-    return JSON.stringify({ list: [], page: parseInt(pg, 10) || 1, pagecount: 0, total: 0 });
+    return { list: [], page: parseInt(pg, 10) || 1, pagecount: 0, total: 0 };
 }
 
-function loadRecent(path, params, page, count) {
-    let data = rexGet(path, params);
+// ---------- 网络层（FongMi: this.net.req / OK影视: 全局 req）----------
+
+function readJsonBody(resp) {
+    let content = resp && resp.content != null ? String(resp.content).trim() : "";
+    if (!content || (content.charAt(0) !== "{" && content.charAt(0) !== "[")) {
+        throw new Error("not json");
+    }
+    return JSON.parse(content);
+}
+
+async function request(self, url, headers) {
+    if (self && self.net && typeof self.net.req === "function") {
+        return readJsonBody(await self.net.req(url, { headers: headers }));
+    }
+    if (typeof req === "function") {
+        return readJsonBody(await req(url, { headers: headers }));
+    }
+    if (typeof http === "function") {
+        return readJsonBody(await http(url, { headers: headers, async: false }));
+    }
+    throw new Error("no network interface");
+}
+
+async function webGet(self, path, params) {
+    return request(self, "https://movie.douban.com" + path + buildQuery(params), HEADERS);
+}
+
+async function rexGet(self, path, params) {
+    return request(self, "https://m.douban.com/rexxar/api/v2" + path + buildQuery(params), MOBILE_HEADERS);
+}
+
+async function getByTag(self, tag, type, sort, start, count) {
+    let res = await webGet(self, "/j/search_subjects", {
+        type: type || "movie",
+        tag: tag || "热门",
+        sort: sort || "recommend",
+        page_limit: count || 20,
+        page_start: start || 0
+    });
+    return res.subjects || [];
+}
+
+async function rexRecommend(self, kind, selected, tags, sort, start, count, scoreRange) {
+    return rexGet(self, "/" + kind + "/recommend", {
+        refresh: 0,
+        start: start,
+        count: count,
+        selected_categories: JSON.stringify(selected || {}),
+        uncollect: false,
+        score_range: scoreRange || "0,10",
+        tags: tags || "",
+        sort: sort || "U"
+    });
+}
+
+async function loadRecent(self, path, params, page, count) {
+    let data = await rexGet(self, path, params);
     return pack(toList(data.items || []), page, count, data.total);
 }
 
-function loadRecommend(kind, selected, tags, sort, page, start, count, scoreRange, fallbackTag, fallbackType) {
+async function loadRecommend(self, kind, selected, tags, sort, page, start, count, scoreRange, fallbackTag, fallbackType) {
     try {
-        let data = rexRecommend(kind, selected, tags, sort, start, count, scoreRange);
+        let data = await rexRecommend(self, kind, selected, tags, sort, start, count, scoreRange);
         return pack(toList(data.items || []), page, count, data.total);
     } catch (e) {
-        let items = toList(getByTag(fallbackTag, fallbackType, SORT_MAP[sort] || "recommend", start, count));
+        let items = toList(await getByTag(self, fallbackTag, fallbackType, SORT_MAP[sort] || "recommend", start, count));
         return pack(items, page, count);
     }
 }
 
-let YEAR_VALUES = [
-    { n: "全部", v: "" }, { n: "2026", v: "2026" }, { n: "2025", v: "2025" }, { n: "2024", v: "2024" },
-    { n: "2023", v: "2023" }, { n: "2022", v: "2022" }, { n: "2021", v: "2021" }, { n: "2020", v: "2020" },
-    { n: "2019", v: "2019" }, { n: "2020年代", v: "2020年代" }, { n: "2010年代", v: "2010年代" },
-    { n: "2000年代", v: "2000年代" }, { n: "90年代", v: "90年代" }, { n: "80年代", v: "80年代" },
-    { n: "70年代", v: "70年代" }, { n: "60年代", v: "60年代" }, { n: "更早", v: "更早" }
-];
+async function listMovieOrTv(self, kind, ext, page, start, count) {
+    let genre = ext.genre || "";
+    let region = ext.region || "";
+    let year = ext.year || "";
+    let platform = kind === "tv" ? (ext.platform || "") : "";
+    let sort = ext.sort || "U";
+    let keys = kind === "tv" ? ["genre", "region", "year", "platform"] : ["genre", "region", "year"];
+    let fallbackType = kind === "movie" ? "movie" : "tv";
 
-let SORT_HOT = [{ n: "近期热度", v: "U" }, { n: "首映时间", v: "R" }, { n: "高分优先", v: "S" }];
-let SORT_TV = [{ n: "近期热度", v: "U" }, { n: "首播时间", v: "R" }, { n: "高分优先", v: "S" }];
-let SORT_DOC = [{ n: "高分优先", v: "S" }, { n: "近期热度", v: "U" }, { n: "首播时间", v: "R" }];
+    if (!hasFilter(ext, keys) && sort === "U") {
+        try {
+            if (kind === "movie") {
+                return await loadRecent(self, "/subject/recent_hot/movie", {
+                    start: start, limit: count, category: "热门", type: "全部"
+                }, page, count);
+            }
+            return await loadRecent(self, "/subject/recent_hot/tv", {
+                start: start, limit: count, category: "tv", type: "tv"
+            }, page, count);
+        } catch (e) {
+            return pack(toList(await getByTag(self, "热门", fallbackType, "recommend", start, count)), page, count);
+        }
+    }
 
-async function home(filter) {
-    return JSON.stringify({
+    let selected = {};
+    if (kind === "tv") selected["形式"] = "电视剧";
+    if (genre) selected["类型"] = genre;
+    if (region) selected["地区"] = region;
+    if (year) selected["年代"] = year;
+    if (platform) selected["平台"] = platform;
+    let tags = [genre, region, year, platform].filter(Boolean).join(",");
+    let fallbackTag = platform || genre || region || year || "热门";
+    return loadRecommend(self, kind, selected, tags, sort, page, start, count, "0,10", fallbackTag, fallbackType);
+}
+
+// ---------- 数据组装（新旧接口共用）----------
+
+function buildHome() {
+    return {
         class: [
             { type_id: "tv", type_name: "电视剧" },
             { type_id: "movie", type_name: "电影" },
@@ -195,7 +264,7 @@ async function home(filter) {
                     { n: "科幻", v: "科幻" }, { n: "动画", v: "动画" }, { n: "悬疑", v: "悬疑" }, { n: "犯罪", v: "犯罪" },
                     { n: "惊悚", v: "惊悚" }, { n: "冒险", v: "冒险" }, { n: "恐怖", v: "恐怖" }, { n: "战争", v: "战争" },
                     { n: "奇幻", v: "奇幻" }, { n: "历史", v: "历史" }, { n: "传记", v: "传记" }, { n: "纪录片", v: "纪录片" },
-                    { n: "音乐", v: "音乐" }, { n: "歌舞", v: "歌舞" }, { n: "武侠", v: "武侠" }, 
+                    { n: "音乐", v: "音乐" }, { n: "歌舞", v: "歌舞" }, { n: "武侠", v: "武侠" },
                     { n: "灾难", v: "灾难" }, { n: "西部", v: "西部" }, { n: "短片", v: "短片" }
                 ]},
                 { key: "region", name: "地区", value: [
@@ -259,62 +328,27 @@ async function home(filter) {
                 ]}
             ]
         }
-    });
+    };
 }
 
-async function homeVod() {
+async function buildHomeVod(self) {
     let list = [];
     try {
-        let tv = rexGet("/subject/recent_hot/tv", {
+        let tv = await rexGet(self, "/subject/recent_hot/tv", {
             start: 0, limit: 18, category: "tv", type: "tv"
         });
         list = list.concat(toList(tv.items || []));
     } catch (e) {}
     try {
-        let movie = rexGet("/subject/recent_hot/movie", {
+        let movie = await rexGet(self, "/subject/recent_hot/movie", {
             start: 0, limit: 12, category: "热门", type: "全部"
         });
         list = list.concat(toList(movie.items || []));
     } catch (e) {}
-    return JSON.stringify({ list: list });
+    return { list: list };
 }
 
-function listMovieOrTv(kind, ext, page, start, count) {
-    let genre = ext.genre || "";
-    let region = ext.region || "";
-    let year = ext.year || "";
-    let platform = kind === "tv" ? (ext.platform || "") : "";
-    let sort = ext.sort || "U";
-    let keys = kind === "tv" ? ["genre", "region", "year", "platform"] : ["genre", "region", "year"];
-    let fallbackType = kind === "movie" ? "movie" : "tv";
-
-    if (!hasFilter(ext, keys) && sort === "U") {
-        try {
-            if (kind === "movie") {
-                return loadRecent("/subject/recent_hot/movie", {
-                    start: start, limit: count, category: "热门", type: "全部"
-                }, page, count);
-            }
-            return loadRecent("/subject/recent_hot/tv", {
-                start: start, limit: count, category: "tv", type: "tv"
-            }, page, count);
-        } catch (e) {
-            return pack(toList(getByTag("热门", fallbackType, "recommend", start, count)), page, count);
-        }
-    }
-
-    let selected = {};
-    if (kind === "tv") selected["形式"] = "电视剧";
-    if (genre) selected["类型"] = genre;
-    if (region) selected["地区"] = region;
-    if (year) selected["年代"] = year;
-    if (platform) selected["平台"] = platform;
-    let tags = [genre, region, year, platform].filter(Boolean).join(",");
-    let fallbackTag = platform || genre || region || year || "热门";
-    return loadRecommend(kind, selected, tags, sort, page, start, count, "0,10", fallbackTag, fallbackType);
-}
-
-async function category(tid, pg, filter, extend) {
+async function buildCategory(self, tid, pg, filter, extend) {
     try {
         let page = parseInt(pg, 10) || 1;
         let count = 20;
@@ -322,16 +356,16 @@ async function category(tid, pg, filter, extend) {
         let start = (page - 1) * count;
 
         if (tid === "movie" || tid === "tv") {
-            return listMovieOrTv(tid, ext, page, start, count);
+            return await listMovieOrTv(self, tid, ext, page, start, count);
         }
 
         if (tid === "show") {
             try {
-                return loadRecent("/subject/recent_hot/tv", {
+                return await loadRecent(self, "/subject/recent_hot/tv", {
                     start: start, limit: count, category: "show", type: ext.type || "show"
                 }, page, count);
             } catch (e) {
-                return pack(toList(getByTag("综艺", "tv", "recommend", start, count)), page, count);
+                return pack(toList(await getByTag(self, "综艺", "tv", "recommend", start, count)), page, count);
             }
         }
 
@@ -341,14 +375,14 @@ async function category(tid, pg, filter, extend) {
             let selected = { "形式": "纪录片" };
             if (genre) selected["类型"] = genre;
             let tags = ["纪录片", genre].filter(Boolean).join(",");
-            return loadRecommend("tv", selected, tags, sort, page, start, count, "0,10", "纪录片", "tv");
+            return await loadRecommend(self, "tv", selected, tags, sort, page, start, count, "0,10", "纪录片", "tv");
         }
 
         if (tid === "high_score") {
             let area = (ext.area || "全部") === "全部" ? "" : ext.area;
             let selected = {};
             if (area) selected["地区"] = area;
-            return loadRecommend("movie", selected, area || "豆瓣高分", "S", page, start, count, "8,10", area || "豆瓣高分", "movie");
+            return await loadRecommend(self, "movie", selected, area || "豆瓣高分", "S", page, start, count, "8,10", area || "豆瓣高分", "movie");
         }
 
         return emptyPage(page);
@@ -357,12 +391,58 @@ async function category(tid, pg, filter, extend) {
     }
 }
 
-async function detail() {
-    return JSON.stringify({ list: [] });
+// ---------- 爬虫接口 ----------
+
+const api = {
+    init() {},
+
+    // 新接口（FongMi 影视TV）：返回对象，由 App 序列化
+    homeContent(filter) {
+        return buildHome();
+    },
+    async homeVideoContent() {
+        return buildHomeVod(this);
+    },
+    async categoryContent(tid, pg, filter, extend) {
+        return buildCategory(this, tid, pg, filter, extend);
+    },
+    async detailContent(ids) {
+        return { list: [] };
+    },
+    async searchContent(key, quick, pg = "1") {
+        return emptyPage(pg);
+    },
+
+    // 老接口（OK影视 / TVBox 系）：返回 JSON 字符串
+    async home(filter) {
+        return JSON.stringify(buildHome());
+    },
+    async homeVod() {
+        return JSON.stringify(await buildHomeVod(this));
+    },
+    async category(tid, pg, filter, extend) {
+        return JSON.stringify(await buildCategory(this, tid, pg, filter, extend));
+    },
+    async detail() {
+        return JSON.stringify({ list: [] });
+    },
+    async search(key, quick, pg = "1") {
+        return JSON.stringify(emptyPage(pg));
+    }
+};
+
+// 工厂函数：FongMi 包装器无 new 调用 spider.default() / new createApi() 均返回爬虫实例。
+function createApi() {
+    return Object.assign(new Base(), api);
 }
 
-async function search() {
-    return JSON.stringify({ list: [] });
-}
+// FongMi 硬校验：default.prototype instanceof Spider → 嫁接原型链。
+createApi.prototype = Object.create(Base.prototype);
 
-export default { init, home, homeVod, category, detail, search };
+// OK影视 旧版加载器直接在导出函数上调用老接口，静态挂一份。
+Object.assign(createApi, api);
+
+// OK影视 旧版把 __JS_SPIDER__ 替换为 globalThis.<key> 完成注册；
+// 预先声明同名全局（字符串拆开写避免被文本替换误伤），使赋值在严格模式下合法。
+globalThis["__JS_" + "SPIDER__"] = null;
+export default (__JS_SPIDER__ /*compat*/= createApi);
