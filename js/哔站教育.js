@@ -24,7 +24,7 @@ const Base = catvod && catvod.Spider ? catvod.Spider : class {};
 // ==================== 配置 ====================
 const HOST = "https://api.bilibili.com";
 
-const DEFAULT_COOKIE = "";
+const DEFAULT_COOKIE = "bili_jct=8d857e6102f03611ebc812dd1832c6ed; DedeUserID=701168335; SESSDATA=f0d59c35%2C1770188969%2Cd19d6%2A81CjCR7VuWQpC5Aps2RKhzCed6afXrGsS7ArTXuWKduCIlnjKvs-NFL-AOOhDWA0q3lh4SVmNINmZmVWpjMGVNbFlmS1piODR4WkRyTFBTNUo5Y3E0VExkcFdESm1JSkEyVzJyZzRkQ1RzYzNrcGJ6M0NwNkVmZjJ5UnowZENLY2RFb2RzQ0k0a25BIIEC;";
 
 const DEFAULT_GRADE = "5年级";
 // 学科默认版本（未手动选择版本时使用，设为 "" 则不带版本搜索）
