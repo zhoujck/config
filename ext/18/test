@@ -1,8 +1,9 @@
 {  
- "spider": "https://gh-proxy.org/https://raw.githubusercontent.com/zhoujck/config/main/jar/jar/wuao.txt",
+"spider": "https://gh-proxy.org/https://raw.githubusercontent.com/zhoujck/config/main/jar/wuao.txt",
+
 "sites":[ 
 
-
+{"key": "豆瓣","name": "🍬糖果影视🍬","type": 3,"api": "https://gh-proxy.org/https://raw.githubusercontent.com/zhoujck/config/main/js/豆瓣.js","searchable": 0,"changeable": 1},
 { "key": "筛选", "name": "筛选", "type": 3, "api": "csp_Market",  "jar": "https://gh-proxy.org/https://raw.githubusercontent.com/zhoujck/config/main/jar/FM.jar", "ext": "https://gh-proxy.org/https://raw.githubusercontent.com/zhoujck/config/main/ext/18/18sort" },
 {"key":"lf_js_lf_live","name":"直播","type":3,"api":"https://gh-proxy.org/https://raw.githubusercontent.com/zhoujck/config/main/js/lib/lf_live_min.js","style":{ "type":"oval"},"searchable":1,"changeable":0,"quickSearch":1,"filterable":1,"ext":"https://gh-proxy.org/https://raw.githubusercontent.com/zhoujck/config/main/ext/18/18liveapi"},
 
